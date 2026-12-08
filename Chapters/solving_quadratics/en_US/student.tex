@@ -219,6 +219,72 @@ $(-12)^2 - 4(72)(1.2) = 144 - 345.6 = -201.6$. No real number is the square
 root of a negative number, so this equation has no real solutions.
 
 
+\textbf{Computing in Python}
+
+The quadratic formula translates directly into a Python function. The
+discriminant decides what it returns:
+
+\begin{minted}{python}
+def solve_quadratic(a, b, c):
+    discriminant = b**2 - 4*a*c
+    if discriminant < 0:
+        return []
+    elif discriminant == 0:
+        return [round(-b / (2*a), 3)]
+    else:
+        root = discriminant ** 0.5
+        x1 = (-b + root) / (2*a)
+        x2 = (-b - root) / (2*a)
+        return [round(x1, 3), round(x2, 3)]
+
+print(solve_quadratic(6, 8, -12))
+print(solve_quadratic(72, -12, 1.2))
+\end{minted}
+
+A negative discriminant returns an empty list, 0 returns one root, and a
+positive discriminant returns two. The power \mintinline{python}{** 0.5} takes
+a square root, and \mintinline{python}{round(x1, 3)} keeps three decimal places.
+The output is
+
+\begin{verbatim}
+[0.897, -2.23]
+[]
+\end{verbatim}
+
+These match the roots found by hand above. Python drops the final zero of
+$-2.230$. The file \filename{solving\_quadratics.py} contains this function, and
+\filename{quadratic\_formula\_check.py} checks roots you find by hand.
+
+\begin{Exercise}[title={The Hammer Again}, label={ex:solving_quadratics-python-1}]
+Use \mintinline{python}{solve_quadratic} to find when the hammer from the Roots
+of a Quadratic exercise, with height $-4.9t^2 + 12t + 2$, hits the ground.
+Which root makes sense?
+\end{Exercise}
+\begin{Answer}[ref={ex:solving_quadratics-python-1}]
+It returns \mintinline{python}{[-0.157, 2.606]}. A negative time is before the
+throw, so the hammer lands after about $2.61$ seconds.
+\end{Answer}
+
+\begin{Exercise}[title={Predict the Output}, label={ex:solving_quadratics-python-2}]
+Predict what \mintinline{python}{solve_quadratic(1, -4, 4)} returns. What does
+it tell you about the graph of $x^2 - 4x + 4$?
+\end{Exercise}
+\begin{Answer}[ref={ex:solving_quadratics-python-2}]
+The discriminant is $(-4)^2 - 4(1)(4) = 0$, so it returns one root,
+\mintinline{python}{[2.0]}. The parabola touches the $x$-axis at its vertex,
+$x = 2$.
+\end{Answer}
+
+\begin{Exercise}[title={Spot the Error}, label={ex:solving_quadratics-python-3}]
+A student writes \mintinline{python}{discriminant = b^2 - 4*a*c}, and
+\mintinline{python}{solve_quadratic(6, 8, -12)} now returns
+\mintinline{python}{[0.772, -2.105]}. What went wrong?
+\end{Exercise}
+\begin{Answer}[ref={ex:solving_quadratics-python-3}]
+In Python, \mintinline{python}{^} is not a power, so the discriminant becomes
+298 instead of 352. Write \mintinline{python}{b**2}.
+\end{Answer}
+
 \section{Factoring Quadratics}
 
 The quadratic formula always works, but the arithmetic can get heavy,
