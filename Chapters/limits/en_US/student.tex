@@ -91,7 +91,7 @@ function takes on values near $\frac{1}{2}$. This is more apparent numerically:
  \hline
  x & 0.9 & 0.99 & 0.999 & 1 & 1.001 & 1.01 & 1.1 \\ 
  \hline
- f(x) & 0.5238 & 0.5025 & 0.5003 & undefined & 0.4998 & 0.4975 & 0.4737 \\ 
+ f(x) & 0.5238 & 0.5025 & 0.5002 & undefined & 0.4997 & 0.4975 & 0.4737 \\ 
  \hline
 \end{tabular}
 \end{center}
@@ -500,6 +500,121 @@ value(s). State the limit at that value, if it exists.
     $\lim_{x\to 2^-}g(x) = 0$ and $\lim_{x\to 2^+}g(x) = 0$, therefore the limit exists and $\lim_{x\to2}g(x) = 0$
 \end{enumerate}
 \end{Answer}
+
+\textbf{Computing in Python}
+
+Python can build the tables of values from this section for you. Here is
+the function $f$ from the start of the section, with a loop that steps
+toward $x = 1$ from both sides:
+
+\begin{minted}{python}
+def f(x):
+    return (x**2 - 3*x + 2) / (x**2 - 4*x + 3)
+
+# Step toward x = 1 from both sides
+for h in [0.1, 0.01, 0.001]:
+    print(f"f({1 - h}) = {f(1 - h):.4f}    f({1 + h}) = {f(1 + h):.4f}")
+\end{minted}
+
+The variable \mintinline{python}{h} is the distance from 1. Each pass through
+the loop evaluates $f$ a distance \mintinline{python}{h} to the left of 1 and
+the same distance to the right, and \mintinline{python}{:.4f} rounds each value
+to four decimal places. The output is
+
+\begin{verbatim}
+f(0.9) = 0.5238    f(1.1) = 0.4737
+f(0.99) = 0.5025    f(1.01) = 0.4975
+f(0.999) = 0.5002    f(1.001) = 0.4997
+\end{verbatim}
+
+Both columns approach $\frac{1}{2}$, the limit we found from the graph.
+
+The same idea works for any function and any $x$-value, so we can write it
+once as a function:
+
+\begin{minted}{python}
+def estimate_limit(func, a):
+    for h in [0.1, 0.01, 0.001, 0.0001]:
+        left = func(a - h)
+        right = func(a + h)
+        print(f"h = {h}:   left {left:.4f}   right {right:.4f}")
+
+estimate_limit(f, 1)
+\end{minted}
+
+The function \mintinline{python}{estimate_limit} takes two inputs: the function
+to study and the $x$-value $a$ to approach. A function can be passed into
+another function like any other value, so \mintinline{python}{estimate_limit(f, 1)}
+hands it the function \mintinline{python}{f} to study. For each step size,
+it prints the value just to the left of $a$ and the value just to the right:
+
+\begin{verbatim}
+h = 0.1:   left 0.5238   right 0.4737
+h = 0.01:   left 0.5025   right 0.4975
+h = 0.001:   left 0.5002   right 0.4997
+h = 0.0001:   left 0.5000   right 0.5000
+\end{verbatim}
+
+When the left and right values approach the same number, the left- and
+right-hand limits agree, and that number is the limit. A table is evidence,
+not proof: it checks only a few $x$-values near $a$.
+
+\begin{Exercise}[title={Plugging In the Hole}, label={ex:limits-python-1}]
+What happens if you run \mintinline{python}{print(f(1))}? Why does
+\mintinline{python}{estimate_limit(f, 1)} still work?
+\end{Exercise}
+\begin{Answer}[ref={ex:limits-python-1}]
+Python stops with \mintinline{python}{ZeroDivisionError: division by zero}.
+At $x = 1$, the numerator and the denominator are both $0$, so $f(1)$ is
+undefined. This is the hole in the graph. The function
+\mintinline{python}{estimate_limit} never evaluates $f$ at $a$ itself, only at
+$a - h$ and $a + h$, so it never divides by zero.
+\end{Answer}
+
+\begin{Exercise}[title={The Vertical Asymptote}, label={ex:limits-python-2}]
+Run \mintinline{python}{estimate_limit(f, 3)}. Describe what happens to the
+left and right values as \mintinline{python}{h} gets smaller. Does
+$\lim_{x \to 3} f(x)$ exist?
+\end{Exercise}
+\begin{Answer}[ref={ex:limits-python-2}]
+The output is
+\begin{verbatim}
+h = 0.1:   left -9.0000   right 11.0000
+h = 0.01:   left -99.0000   right 101.0000
+h = 0.001:   left -999.0000   right 1001.0000
+h = 0.0001:   left -9999.0000   right 10001.0000
+\end{verbatim}
+The left values grow more and more negative, and the right values grow more
+and more positive. So $\lim_{x \to 3^-} f(x) = -\infty$ and
+$\lim_{x \to 3^+} f(x) = \infty$. The one-sided limits are different, so
+$\lim_{x \to 3} f(x)$ does not exist. This matches the vertical asymptote at
+$x = 3$.
+\end{Answer}
+
+\begin{Exercise}[title={A New Function}, label={ex:limits-python-3}]
+Let $g(x) = \frac{x^2 - 4}{x - 2}$. Define \mintinline{python}{g} in Python and
+use \mintinline{python}{estimate_limit} to estimate $\lim_{x \to 2} g(x)$.
+\end{Exercise}
+\begin{Answer}[ref={ex:limits-python-3}]
+Define \mintinline{python}{g} and run \mintinline{python}{estimate_limit(g, 2)}:
+\begin{minted}{python}
+def g(x):
+    return (x**2 - 4) / (x - 2)
+
+estimate_limit(g, 2)
+\end{minted}
+The output is
+\begin{verbatim}
+h = 0.1:   left 3.9000   right 4.1000
+h = 0.01:   left 3.9900   right 4.0100
+h = 0.001:   left 3.9990   right 4.0010
+h = 0.0001:   left 3.9999   right 4.0001
+\end{verbatim}
+Both values approach 4, so $\lim_{x \to 2} g(x) = 4$. Factoring agrees:
+$g(x) = \frac{(x - 2)(x + 2)}{x - 2} = x + 2$ when $x \neq 2$.
+\end{Answer}
+
+% Generated without source material; values verified computationally
 
 \section{Continuity}\index{continuity}
 A note about continuity:
