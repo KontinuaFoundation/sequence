@@ -432,9 +432,33 @@ all positive values) in terms of:
 
 
 \subsection{Separation of Components}
-So far we have described motion along a line. In a later chapter, you will describe motion in two dimensions, and here is the surprise: you can treat the \index{horizontal and vertical motion}horizontal and vertical motions separately! Try this puzzle. A cannon on a cliff fires a cannonball straight out, horizontally. At the same instant, someone drops an identical cannonball from the same height. Which one hits the ground first?
+So far we have described motion along a line. In a later chapter, you will describe motion in two dimensions, and here is the surprise: you can treat the \index{horizontal and vertical motion}horizontal and vertical motions separately! Try this puzzle. A cannon on a cliff fires a cannonball straight out, horizontally. At the same instant, someone drops an identical cannonball from the same height. Which one hits the ground first (Figure~\ref{fig:cannon-puzzle})?
 
-%FIXME image of cannon example
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+% ground and cliff
+\fill[gray75!40] (-0.6,0) rectangle (7.5,-0.3);
+\fill[gray75] (-0.6,0) -- (2.2,0) -- (2.2,3.2) -- (-0.6,3.2) -- cycle;
+\draw[thick, gray75!60!black] (-0.6,3.2) -- (2.2,3.2) -- (2.2,0) -- (7.5,0);
+% cannon on the cliff
+\fill[sdkblue] (0.9,3.45) rectangle (1.9,3.75);
+\fill[sdkblue!70!black] (1.05,3.45) circle (0.22);
+% cannonball leaving the barrel
+\shade[ball color=gray75] (2.15,3.6) circle (0.13);
+\draw[line width=1.6pt, -latex, sred] (2.3,3.6) -- (3.4,3.6) node[right, black] {$\vec{v}_0$};
+% dropped ball beside the cannon
+\shade[ball color=gray75] (0.25,3.95) circle (0.13);
+\draw[thin, ->] (0.25,3.75) -- (0.25,3.35);
+\node[above, font=\small] at (0.25,4.1) {dropped};
+\node[above, font=\small] at (1.4,3.95) {fired};
+% height marker
+\draw[thin, |-|] (-0.9,0) -- (-0.9,3.2) node[midway, left] {$h$};
+\node[font=\Large, sdkblue] at (5.2,1.6) {?};
+\end{tikzpicture}
+\caption{One cannonball is fired horizontally from the cliff while an identical ball is dropped from the same height at the same instant. Which one lands first?}
+\label{fig:cannon-puzzle}
+\end{figure}
 
 Go ahead and jot down what you think would happen: would the dropped ball hit 
 first, the launched ball hit first, or would they both reach the ground below at 

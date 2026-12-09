@@ -154,9 +154,32 @@ assuming the forces are applied in the correct direction, the equation becomes:
 
 where \( R_L \) and \( R_A \) represent the distances from the fulcrum to where 
 the load’s weight and the applied force are exerted, respectively, and \( F_g \) 
-and \( F_A \) are the magnitudes of the forces.
+and \( F_A \) are the magnitudes of the forces (Figure~\ref{fig:lever}).
 
-%image showing lever with everything labeled
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+% fulcrum
+\fill[gray75] (0,0) -- (-0.45,-0.75) -- (0.45,-0.75) -- cycle;
+\fill[gray75!60!black] (-1,-0.75) rectangle (1,-0.85);
+% beam
+\fill[sdkblue] (-2.2,0) rectangle (5.2,0.15);
+% load near the fulcrum
+\fill[sltblue] (-2.0,0.15) rectangle (-1.0,0.95);
+\node[font=\small] at (-1.5,0.55) {load};
+\draw[line width=1.6pt, -latex, sred] (-1.5,0) -- (-1.5,-1.3) node[below, black] {$F_g$};
+% effort far from the fulcrum
+\draw[line width=1.6pt, -latex, sred] (4.8,1.5) -- (4.8,0.2);
+\node[above, font=\small] at (4.8,1.5) {$F_A$ (effort)};
+% distances
+\draw[thin, |-|] (-1.5,1.35) -- (0,1.35) node[midway, above] {$R_L$};
+\draw[thin, |-|] (0,1.35) -- (4.8,1.35) node[midway, above] {$R_A$};
+\draw[dashed, thin] (0,0.15) -- (0,1.35);
+\node[below, font=\small] at (0,-0.85) {fulcrum};
+\end{tikzpicture}
+\caption{A lever balances when $R_L F_g = R_A F_A$. Placing the load close to the fulcrum lets a smaller effort force $F_A$ balance it.}
+\label{fig:lever}
+\end{figure}
 
 \begin{Exercise}[title={Lever}, label=lever]
 Paul, whose mass is 70 kilograms, sits on a see-saw 4 meters from the fulcrum. 

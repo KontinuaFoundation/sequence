@@ -80,7 +80,35 @@ where $d$ is the \index{density}density of the fluid
 in kg per cubic meter, $g$ is the acceleration due to gravity in
 $m/s^2$, and $h$ is the height of the column of fluid above you.
 
-So where does the buoyant force come from? The bottom of an object is deeper than its top, so the water pushes up on the bottom harder than it pushes down on the top. That difference is the buoyant force.
+So where does the buoyant force come from? The bottom of an object is deeper than its top, so the water pushes up on the bottom harder than it pushes down on the top. That difference is the buoyant force (Figure~\ref{fig:buoyancy-pressure}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+% water
+\fill[sltblue!25] (0,0) rectangle (6,4.2);
+\draw[thick, sdkblue] (0,4.2) -- (6,4.2);
+\node[right, font=\small, sdkblue] at (6,4.2) {surface};
+% submerged block
+\fill[gray75] (2.2,1.2) rectangle (3.8,2.4);
+% pressure on the top (shorter, pushing down)
+\foreach \x in {2.5,3.0,3.5} \draw[line width=1.4pt, -latex, sred] (\x,3.0) -- (\x,2.45);
+% pressure on the bottom (longer, pushing up)
+\foreach \x in {2.5,3.0,3.5} \draw[line width=1.4pt, -latex, sred] (\x,0.2) -- (\x,1.15);
+% pressure on the sides (equal, cancel)
+\draw[line width=1.4pt, -latex, sred] (1.4,1.8) -- (2.15,1.8);
+\draw[line width=1.4pt, -latex, sred] (4.6,1.8) -- (3.85,1.8);
+% depths
+\draw[thin, |-|] (-0.3,4.2) -- (-0.3,2.4) node[midway, left] {$h_{\text{top}}$};
+\draw[thin, |-|] (-1.4,4.2) -- (-1.4,1.2) node[midway, left] {$h_{\text{bottom}}$};
+\draw[dashed, thin] (-1.4,1.2) -- (2.2,1.2);
+\draw[dashed, thin] (-0.3,2.4) -- (2.2,2.4);
+\node[right, font=\small] at (4.0,2.75) {smaller push down};
+\node[right, font=\small] at (4.0,0.55) {larger push up};
+\end{tikzpicture}
+\caption{Water pressure $p = dgh$ grows with depth, so the water pushes up on the bottom of a submerged block harder than it pushes down on the top. The side pushes cancel, and the difference is the buoyant force.}
+\label{fig:buoyancy-pressure}
+\end{figure}
 
 \includegraphics[width=.6\textwidth]{buoyancy.png}
 
