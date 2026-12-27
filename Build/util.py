@@ -228,10 +228,13 @@ def build_chapter(chapter_file, chap_dir, config, final_pdf_path, draft=True, da
 
     with log_path.open("w") as log_f:
         for pass_num in range(1, total_passes + 1):
-            run_with_spinner(
+            rc = run_with_spinner(
                 cmd, INTERMEDIATE_DIR, log_f,
                 prefix=f"Building {chapter_id}", current=pass_num - 1, total=total_passes,
             )
+            if rc != 0:
+                output_pdf_path.unlink(missing_ok=True)
+                break
             print_progress_bar(pass_num, total_passes, prefix=f"Building {chapter_id}")
 
     if output_pdf_path.exists():

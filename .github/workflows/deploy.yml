@@ -41,6 +41,11 @@ jobs:
             ${{ runner.os }}-apt-
             ${{ runner.os }}-pip-
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
       - name: Install LaTeX and Python dependencies
         run: |
           sudo apt-get update
@@ -72,6 +77,7 @@ jobs:
           which kpsewhich
           kpsewhich minted.sty
           kpsewhich algpseudocode.sty
+          latexminted --version
 
       - name: Prepare build config
         run: python3 Build/create_user_config.py
@@ -141,6 +147,11 @@ jobs:
             ${{ runner.os }}-apt-
             ${{ runner.os }}-pip-
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
       - name: Install LaTeX and Python dependencies
         run: |
           sudo apt-get update
@@ -172,6 +183,7 @@ jobs:
           which kpsewhich
           kpsewhich minted.sty
           kpsewhich algpseudocode.sty
+          latexminted --version
 
       - name: Prepare build config
         run: python3 Build/create_user_config.py
@@ -210,13 +222,6 @@ jobs:
           key: ${{ runner.os }}-pip-${{ github.job }}-${{
             hashFiles('Build/requirements.txt') }}
 
-      - name: Collect book_00 index files (for global index)
-      # note. they do not need a second or third pass. the toc and idx files are correct on a first pass.
-      # note: only transfered once per week or upon workflow dispatch, so the index files are not needed for a daily build.
-        run: |
-          set -euo pipefail
-          cp Build/Intermediate/workbook-00.idx Build/Intermediate/workbook-00.toc Build/Intermediate/workbook-00.ind Build/Workbooks-en_US-Letter/
-
       - name: Upload workbooks artifact
         uses: actions/upload-artifact@v4
         with:
@@ -229,7 +234,7 @@ jobs:
     name: Gather Resources
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: [ build-chapters, build-workbooks ]
+    needs: [build-chapters, build-workbooks]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -248,7 +253,7 @@ jobs:
         with:
           name: workbooks-build
           path: Build/Workbooks-en_US-Letter/
-          
+
       - name: Fetch Links.json from deployed site
         run: |
           set -euo pipefail
@@ -295,7 +300,7 @@ jobs:
         run: |
           python3 -m pip install --upgrade pip
           python3 -m pip install -r Build/requirements.txt
-          
+
       - name: Fetch live graph.json
         run: |
           set -euo pipefail
@@ -344,7 +349,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    needs: [ gather-resources, build-workbooks ]
+    needs: [gather-resources, build-workbooks]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -376,15 +381,13 @@ jobs:
         run: |
           set -euo pipefail
           cd Chapters
-          # book_NN.txt files have no trailing newline, so join the lines with an
-          # explicit newline (and none after the last line) instead of using cat.
-          awk '{ printf "%s%s", (NR > 1 ? "\n" : ""), $0 }' $(seq -w 1 36 | sed 's/.*/book_&.txt/') > book_00.txt
+          cat book_{01..36}.txt > book_00.txt
 
       - name: Copy resources to workbooks
         run: |
           set -euo pipefail
           cp -r Build/Workbooks-en_US-Letter/* Build/Resources-en_US/
-        
+
       - name: Upload deployment artifact
         uses: actions/upload-artifact@v4
         with:
@@ -397,7 +400,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
-    needs: [ post-process ]
+    needs: [post-process]
 
     steps:
       - name: Check out repository

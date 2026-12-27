@@ -18,4 +18,5 @@ with open(BUILD_DIR / "user.cfg", "r") as f:
 print(f"Building {chap_file} (in {CURRENT_CHAPTER_DIR})")
 final_pdf_path = CURRENT_CHAPTER_DIR / "student.pdf"
 
-util.build_chapter(str(chap_file), str(CURRENT_CHAPTER_DIR), config, str(final_pdf_path))
+if not util.build_chapter(str(chap_file), str(CURRENT_CHAPTER_DIR), config, str(final_pdf_path)):
+    raise SystemExit(1)
