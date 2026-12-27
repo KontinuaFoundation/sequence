@@ -61,7 +61,6 @@ jobs:
         with:
           python-version: "3.13"
 
-    
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -69,7 +68,7 @@ jobs:
 
       - name: Install dependencies with Bun
         run: bun install --frozen-lockfile
-        
+
       - name: Concatenate chapters
         run: |
           set -euo pipefail
@@ -98,18 +97,11 @@ jobs:
             exit 1
           }
 
-
       - name: Detect changed chapter IDs
         id: detect
         shell: bash
         run: |
 
-          # For each changed book_NN.txt (01 to 36):
-
-          # Read the new list and the old list (git show "$base_sha:$file") as cleaned id lists.
-          # If the two lists are identical, do nothing. That covers whitespace and trailing-newline edits.
-          # Otherwise mark workbook NN directly. A reorder adds no new chapters, so the later loop would never find it.
-          # Mark as chapters only the ids in the new list but not the old one.
           set -euo pipefail
 
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
@@ -130,20 +122,22 @@ jobs:
             if [[ "$deployed_sha" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "${deployed_sha}^{commit}" 2>/dev/null; then
               echo "Using last deployed commit $deployed_sha as the base"
               base_sha="$deployed_sha"
+            else
+              echo "No usable deployed commit; rebuilding all tracked content"
+              base_sha=""
             fi
           fi
 
           if [[ -z "$base_sha" || "$base_sha" == "0000000000000000000000000000000000000000" ]]; then
-            changed_files="$(git diff-tree --no-commit-id --name-only --root -r "$head_sha")"
+            changed_files="$(git ls-tree -r --name-only "$head_sha")"
           else
             changed_files="$(git diff --name-only "$base_sha" "$head_sha")"
           fi
 
           echo "Changed files considered for chapter rebuild:"
           echo "$changed_files"
-          
-          # Gap 2: the ids in a book list, trimmed, with comments and blank lines
-          # dropped, so a list can be compared before and after a change.
+
+          # Read chapter IDs, ignoring comments and blank lines.
           list_ids() {
             local line id
             while IFS= read -r line || [[ -n "$line" ]]; do
@@ -154,7 +148,6 @@ jobs:
             done
           }
 
-          declare -A old_ids=()
           declare -A chapters=()
           declare -A workbooks=()
           digital_resources_changed=false
@@ -172,39 +165,16 @@ jobs:
               continue
             fi
 
-            # Gap 2: stop a book-list edit from rebuilding every chapter and workbook.
-            # book_00.txt is derived from book_01..36 (the "Check book_00.txt is up
-            # to date" step keeps it in sync) and must never drive a build: it
-            # would mark every chapter and every workbook as changed.
+            # book_00 is a generated aggregate, built by the full deployment.
             [[ "$file" == "Chapters/book_00.txt" ]] && continue
 
-            # A book list only affects its own workbook, plus any chapter that was
-            # newly added to it. Whitespace-only edits change nothing.
+            # Rebuild the workbook and every chapter in its current list.
             if [[ "$file" =~ ^Chapters/book_(0[1-9]|[12][0-9]|3[0-6])\.txt$ && -f "$file" ]]; then
-              book_id="book_${BASH_REMATCH[1]}"   # copy it now; the next =~ overwrites it
-
-              new_list="$(list_ids < "$file")"
-              old_list=""
-              if [[ -n "$base_sha" && "$base_sha" != "0000000000000000000000000000000000000000" ]]; then
-                old_list="$(git show "$base_sha:$file" 2>/dev/null | list_ids || true)"
-              fi
-
-              if [[ "$new_list" != "$old_list" ]]; then
-                workbooks["$book_id"]=1
-
-                old_ids=()
-                while IFS= read -r chapter_id; do
-                  if [[ -n "$chapter_id" ]]; then
-                    old_ids["$chapter_id"]=1
-                  fi
-                done <<< "$old_list"
-
-                while IFS= read -r chapter_id; do
-                  if [[ -n "$chapter_id" && -z "${old_ids[$chapter_id]+x}" ]]; then
-                    chapters["$chapter_id"]=1
-                  fi
-                done <<< "$new_list"
-              fi
+              book_id="book_${BASH_REMATCH[1]}"
+              workbooks["$book_id"]=1
+              while IFS= read -r chapter_id; do
+                [[ -n "$chapter_id" ]] && chapters["$chapter_id"]=1
+              done < <(list_ids < "$file")
             fi
           done <<< "$changed_files"
 
@@ -323,13 +293,14 @@ jobs:
           which kpsewhich
           kpsewhich minted.sty
           kpsewhich algpseudocode.sty
+          latexminted --version
 
       - name: Prepare build config
         if: steps.detect.outputs.has_changes == 'true' || steps.detect.outputs.digital_resources_changed == 'true'
         run: python3 Build/create_user_config.py
 
       - name: Build changed chapters
-        if: steps.detect.outputs.has_changes == 'true' 
+        if: steps.detect.outputs.has_changes == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -379,13 +350,13 @@ jobs:
           if-no-files-found: ignore
 
       - name: Build changed workbooks
-        if: steps.detect.outputs.has_changes == 'true' 
+        if: steps.detect.outputs.has_changes == 'true'
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p Build/ci-artifacts
 
-                 while IFS= read -r workbook; do
+          while IFS= read -r workbook; do
             [[ -z "$workbook" ]] && continue
 
             if [[ "$workbook" == "book_00" ]]; then
@@ -432,7 +403,7 @@ jobs:
             Build/Intermediate/*.log
           if-no-files-found: ignore
 
-      - name: Save apt cache 
+      - name: Save apt cache
         if: always() && steps.detect.outputs.has_changes == 'true' || steps.detect.outputs.digital_resources_changed == 'true'
         uses: actions/cache/save@v4
         with:
@@ -445,7 +416,7 @@ jobs:
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-${{ hashFiles('Build/requirements.txt') }}
-      
+
       - name: Assert book_00 was not built
         if: steps.detect.outputs.has_changes == 'true'
         run: |
@@ -606,7 +577,6 @@ jobs:
             echo "No usable live graph.json; the layout will be generated fresh"
           fi
 
-
       - name: Build indexes
         run: |
           set -euo pipefail
@@ -634,8 +604,7 @@ jobs:
     needs: [build-changed, build-resource-indexes]
     if: >
       github.event_name != 'pull_request' &&
-      (github.ref == 'refs/heads/master' ||
-      github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/master' &&
       needs.build-resource-indexes.result == 'success'
     timeout-minutes: 30
     steps:
@@ -669,7 +638,7 @@ jobs:
       - name: Set deploy timestamp
         id: ts
         run: echo "ts=$(date -u +'%Y-%m-%d %H:%M:%SZ')" >> "$GITHUB_OUTPUT"
-      
+
       - name: Record deployed commit
         run: echo "${{ github.sha }}" > deploy-public/deployed-sha.txt
 
