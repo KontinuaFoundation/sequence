@@ -2,6 +2,7 @@ import argparse
 import datetime
 import json
 import os
+import signal
 import shutil
 import time
 import urllib.error
@@ -36,6 +37,10 @@ def parse_args():
         type=str,
         default="",
         help="Optional file containing chapter IDs (one per line) for incremental checking.",
+    )
+    parser.add_argument(
+        "--max-seconds", type=int, default=0,
+        help="Stop fetching after this many seconds (0 means no time limit).",
     )
     return parser.parse_args()
 
@@ -84,80 +89,53 @@ def _fetch_youtube_oembed_title(url):
         + "&format=json"
     )
     try:
-        response = urllib.request.urlopen(urllib.request.Request(oembed),  timeout=30)
-        return json.loads(response.read()).get("title")
+        with urllib.request.urlopen(urllib.request.Request(oembed), timeout=8) as response:
+            return json.loads(response.read(1024 * 1024)).get("title")
     except Exception:
         return None
 
 
-def fetch_title_for_url(url, max_retries=5, base_wait=10, max_wait=120):
+def fetch_title_for_url(url):
     if _is_youtube_video_url(url):
         title = _fetch_youtube_oembed_title(url)
         if title:
             return title
 
     headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/115.0 Safari/537.36"
-        ),
+        "User-Agent": "Mozilla/5.0 (compatible; KontinuaResourceIndexer/1.0)",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.5",
-        "Connection": "keep-alive",
     }
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=8) as response:
+        if ".pdf" in urllib.parse.urlparse(url).path.lower():
+            return os.path.basename(urllib.parse.urlparse(url).path)
+        # Titles are in the document head; avoid downloading arbitrary large files.
+        data = response.read(1024 * 1024)
 
-    for attempt in range(max_retries):
-        req = urllib.request.Request(url, headers=headers)
-        try:
-            response = urllib.request.urlopen(req, timeout=30)
-        except urllib.error.HTTPError as e:
-            if e.code == 429:
-                retry_after = e.headers.get("Retry-After")
-                if retry_after:
-                    wait_time = int(retry_after)
-                else:
-                    wait_time = min(base_wait * (2 ** attempt), max_wait)
-                print(f"\n\t429 received for {url}. Sleeping {wait_time}s before retry...")
-                time.sleep(wait_time)
-                continue
-            raise
+    soup = BeautifulSoup(data, "html.parser")
+    head = soup.head
+    if head is None or head.title is None or head.title.string is None:
+        return url
+    return head.title.string
 
-        data = None
-        while data is None:
-            try:
-                data = response.read()
-            except Exception:
-                print("\n\tread failed. Waiting 10 seconds and trying again")
-                time.sleep(10)
-                try:
-                    response = urllib.request.urlopen(req, timeout=30)
-                except urllib.error.HTTPError as e:
-                    if e.code == 429:
-                        wait_time = min(base_wait * (2 ** attempt), max_wait)
-                        print(f"\n\t429 received during retry for {url}. Sleeping {wait_time}s...")
-                        time.sleep(wait_time)
-                        continue
-                    raise
-                except Exception:
-                    raise
 
-        if ".pdf" in url:
-            return os.path.basename(url)
+class FetchDeadlineExpired(BaseException):
+    """Interrupt a stalled network request when the run's budget expires."""
 
-        soup = BeautifulSoup(data, "html.parser")
-        head = soup.head
-        if head is None or head.title is None or head.title.string is None:
-            return url
-        return head.title.string
 
-    raise Exception(f"Failed to fetch {url} after {max_retries} retries")
+def _deadline_expired(_signum, _frame):
+    raise FetchDeadlineExpired()
 
 
 def main():
     args = parse_args()
 
     day_count = args.days
+    if args.max_seconds < 0:
+        raise SystemExit("--max-seconds must be nonnegative")
+    deadline = time.monotonic() + args.max_seconds if args.max_seconds else None
+    if deadline is not None:
+        signal.signal(signal.SIGALRM, _deadline_expired)
     chapters_file = args.chapters_file.strip()
     incremental = bool(chapters_file)
 
@@ -210,6 +188,9 @@ def main():
     new_links = dict(old_links) if incremental else {}
 
     broken_links = []
+    attempted_urls = set()
+    rate_limited_hosts = set()
+    deferred = 0
     for chap_meta in all_chaps:
         urls = util.urls_in_chapter_meta(chap_meta)
         if not urls:
@@ -217,6 +198,9 @@ def main():
 
         print(f"Chapter: {chap_meta['id']} ({chap_meta['title']})...")
         for url in urls:
+            if url in attempted_urls:
+                continue
+            attempted_urls.add(url)
             if fetch_if_after is not None and url in old_links:
                 link_data = old_links[url]
                 cached_title = link_data.get("title", "")
@@ -228,28 +212,51 @@ def main():
                         print(f"\tSkipping {url}: Cached {link_data['date']}")
                         continue
 
-            print(f"\tFetching {url}:", end="", flush=True)
-            try:
-                title = fetch_title_for_url(url)
-            except urllib.error.HTTPError as e:
-                print(
-                    f"\n\tError for {chap_meta['id']} {url}: "
-                    f"The server couldn't fulfill the request. Error code: {e.code}"
-                )
-                broken_links.append({"chap_id": chap_meta["id"], "url": url, "error": e.code})
-                continue
-            except urllib.error.URLError as e:
-                print(f"\n\tError for {url}: Failed to reach server. Reason: {e.reason}")
-                continue
-            except Exception as e:
-                print(f"\n\tError fetching {url}: {e}")
+            # Preserve stale cached data, and make new links available even if
+            # the external site is unavailable or the time budget is exhausted.
+            if url in old_links:
+                new_links[url] = old_links[url]
+            else:
+                new_links.setdefault(url, {"title": url})
+
+            host = urllib.parse.urlsplit(url).hostname
+            if (deadline is not None and time.monotonic() >= deadline) or host in rate_limited_hosts:
+                deferred += 1
                 continue
 
-            new_links[url] = {"title": title, "date": now_str}
+            print(f"\tFetching {url}:", end="", flush=True)
+            try:
+                if deadline is not None:
+                    signal.setitimer(signal.ITIMER_REAL, max(0.001, deadline - time.monotonic()))
+                title = fetch_title_for_url(url)
+            except FetchDeadlineExpired:
+                deferred += 1
+                print(" time budget exhausted")
+                continue
+            except urllib.error.HTTPError as e:
+                if e.code == 429 and host:
+                    rate_limited_hosts.add(host)
+                    print(f" rate limited; deferring further requests to {host}")
+                else:
+                    print(f" HTTP {e.code}")
+                    broken_links.append({"chap_id": chap_meta["id"], "url": url, "error": e.code})
+                continue
+            except Exception as e:
+                print(f" failed: {e}")
+                continue
+            finally:
+                if deadline is not None:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+
+            # A URL used as a fallback is not a verified title: retry it later.
             if title == url:
                 print("(no title found)")
             else:
-                print(f"\"{title}\"")
+                new_links[url] = {"title": title, "date": now_str}
+                print(f'"{title}"')
+
+    if deferred:
+        print(f"Deferred {deferred} link(s) due to the time budget or rate limiting.")
 
     with open(linkpath, "w", encoding="utf-8") as f:
         json.dump(new_links, f, indent=2)

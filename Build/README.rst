@@ -328,6 +328,11 @@ Other Scripts
     python3 gather_resources.py
     python3 gather_resources.py 0
 
+  ``--max-seconds`` limits time spent fetching titles. When the budget expires
+  or a host rate-limits requests, existing titles are preserved and new links
+  use their URL as a temporary title. Deferred links have no new fetch date and
+  can be retried on a later run. The deployment workflows use a 10-minute budget.
+
 ``build_workbooks_index.py``
   Builds ``workbooks.json`` in ``Resources-en_US`` from ``Links.json``. Run
   ``gather_resources.py`` first, since it provides the link titles.
