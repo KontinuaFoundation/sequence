@@ -32,6 +32,15 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.select("Chapters/book_01.txt"),
                          ({"alpha"}, {"book_01"}, {"alpha"}, {"beta"}, False))
 
+    def test_removed_chapter_is_not_rebuilt_even_if_its_source_changed(self):
+        self.new["book_01"] = ["alpha"]
+        chapters, books, resources, deleted, _ = self.select(
+            "Chapters/book_01.txt", "Chapters/beta/en_US/student.tex")
+        self.assertEqual(chapters, {"alpha"})
+        self.assertEqual(books, {"book_01"})
+        self.assertEqual(resources, {"alpha"})
+        self.assertEqual(deleted, {"beta"})
+
     def test_move_does_not_delete_chapter(self):
         self.new["book_01"] = ["alpha"]
         self.new["book_02"] = ["beta", "gamma"]
@@ -52,6 +61,21 @@ class SelectionTests(unittest.TestCase):
     def test_deleted_chapter_source_is_removed(self):
         self.existing.remove("Chapters/alpha/en_US/student.tex")
         self.assertEqual(self.select("Chapters/alpha/en_US/student.tex")[3], {"alpha"})
+
+    def test_unlisted_chapter_change_builds_its_pdf(self):
+        self.existing.add("Chapters/standalone/en_US/student.tex")
+        self.assertEqual(self.select("Chapters/standalone/en_US/student.tex"),
+                         ({"standalone"}, set(), {"standalone"}, set(), False))
+
+    def test_shared_class_also_builds_available_unlisted_chapter(self):
+        self.existing.add("Chapters/standalone/en_US/student.tex")
+        result = select_changes(["Build/Support/ourbook.cls"], self.old, self.new,
+                                self.existing.__contains__, {"standalone"})
+        self.assertEqual(result[0], {"alpha", "beta", "gamma", "standalone"})
+        self.assertEqual(result[1], {"book_01", "book_02"})
+
+    def test_deleted_unlisted_chapter_source_is_removed(self):
+        self.assertEqual(self.select("Chapters/standalone/en_US/student.tex")[3], {"standalone"})
 
     def test_unsafe_chapter_id_is_rejected(self):
         self.old["book_01"].append("../bad")

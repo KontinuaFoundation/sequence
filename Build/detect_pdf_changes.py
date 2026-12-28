@@ -32,11 +32,12 @@ def get_lists(base=None):
     return result
 
 
-def select_changes(files, old_books, new_books, exists):
+def select_changes(files, old_books, new_books, exists, available_chapters=None):
     chapters, workbooks, resources = set(), set(), set()
     changed_chapters = set()
     old_ids = {chapter for ids in old_books.values() for chapter in ids}
     new_ids = {chapter for ids in new_books.values() for chapter in ids}
+    all_chapters = new_ids if available_chapters is None else new_ids | available_chapters
     deleted = old_ids - new_ids
     digital_changed = False
     for path in files:
@@ -52,9 +53,9 @@ def select_changes(files, old_books, new_books, exists):
             if name == "bookheader.tex":
                 workbooks.update(new_books)
             elif name in {"minibookheader.tex", "draftmsg.tex"}:
-                chapters.update(new_ids)
+                chapters.update(all_chapters)
             elif Path(path).suffix.lower() in {".tex", ".sty", ".cls", ".clo"}:
-                chapters.update(new_ids)
+                chapters.update(all_chapters)
                 workbooks.update(new_books)
             continue
         match = CHAPTER_RE.match(path)
@@ -64,18 +65,19 @@ def select_changes(files, old_books, new_books, exists):
         if path.endswith("/digital_resources.json"):
             digital_changed = True
             resources.add(chapter)
-        elif chapter in new_ids:
-            if exists(f"Chapters/{chapter}/en_US/student.tex"):
-                chapters.add(chapter)
-                changed_chapters.add(chapter)
-                resources.add(chapter)
-            elif path == f"Chapters/{chapter}/en_US/student.tex":
-                deleted.add(chapter)
+        elif path == f"Chapters/{chapter}/en_US/student.tex" and not exists(path):
+            # Also retire standalone chapters that were not in a book list.
+            deleted.add(chapter)
+        elif exists(f"Chapters/{chapter}/en_US/student.tex"):
+            chapters.add(chapter)
+            changed_chapters.add(chapter)
+            resources.add(chapter)
     # Changes to a chapter affect every workbook that contains it.
     for book, ids in new_books.items():
         if changed_chapters.intersection(ids):
             workbooks.add(book)
-    chapters = {c for c in chapters if exists(f"Chapters/{c}/en_US/student.tex")}
+    chapters = {c for c in chapters - deleted if exists(f"Chapters/{c}/en_US/student.tex")}
+    resources.difference_update(deleted)
     for chapter in chapters | resources | deleted:
         if not SAFE_ID.fullmatch(chapter):
             raise ValueError(f"Unsafe chapter ID: {chapter!r}")
@@ -100,7 +102,12 @@ def main():
         files = git("ls-tree", "-r", "--name-only", "-z", args.head).decode().split("\0")
         old_books = {}
     new_books = get_lists()
-    chapters, workbooks, resources, deleted, digital = select_changes(files, old_books, new_books, lambda p: Path(p).is_file())
+    tracked = git("ls-tree", "-r", "--name-only", "-z", args.head, "--", "Chapters").decode().split("\0")
+    available = {parts[1] for path in tracked if len(parts := path.split("/")) == 4
+                 and parts[0] == "Chapters" and parts[2:] == ["en_US", "student.tex"]}
+    chapters, workbooks, resources, deleted, digital = select_changes(
+        files, old_books, new_books, lambda p: Path(p).is_file(), available)
+
     print(f"PDF chapters ({len(chapters)}): {', '.join(sorted(chapters))}")
     print(f"Workbooks ({len(workbooks)}): {', '.join(sorted(workbooks))}")
     print(f"Removed chapters ({len(deleted)}): {', '.join(sorted(deleted))}")
