@@ -39,6 +39,18 @@ jobs:
         continue-on-error: true
         run: bun run spellcheck
 
+  test-resource-gathering:
+    name: Test Resource Gathering
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python3 -m pip install -r Build/requirements.txt
+      - run: python3 -m unittest discover -s Build/tests -v
+
   build-changed:
     name: Build Changed Files
     runs-on: ubuntu-latest
@@ -497,7 +509,7 @@ jobs:
           cd Build
 
           python3 create_user_config.py
-          python3 gather_resources.py 90 --chapters-file changed_chapters.txt
+          python3 gather_resources.py 90 --max-seconds 600 --chapters-file changed_chapters.txt
           test -f Resources-en_US/Links.json
 
       - name: Upload gathered links
