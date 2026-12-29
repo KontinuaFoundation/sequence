@@ -144,6 +144,41 @@ the student a chance to solve a problem with it.
 Once again, this course is not for everybody. It assumes the student
 is curious and willing to struggle a little to satisfy that curiosity.
 
+Build and deployment workflow
+-----------------------------
+
+On pushes to ``master``, the incremental workflow builds the affected PDFs and
+publishes them to the website repository. The separate full-deploy workflow
+rebuilds the collection weekly. The diagram below describes the incremental
+workflow in Mermaid syntax.
+
+.. code-block:: mermaid
+
+   flowchart TD
+       A[Push or merge to master] --> B[Run tests and validate chapter lists]
+       B --> C{Can the last deployed commit be identified?}
+       C -- No --> X[Stop safely without deploying]
+       C -- Yes --> D[Compare changes with last deployed commit]
+
+       D --> E{What changed?}
+       E -- Chapter source or asset --> F[Select chapter PDF and containing workbooks]
+       E -- Workbook list --> G[Select workbook and all chapters in its current list]
+       E -- Shared LaTeX --> H[Select affected chapter and workbook PDFs]
+       E -- Resource metadata only --> I[Select resource updates without PDF rebuilds]
+       E -- Chapter removed --> J[Mark retired chapter PDF for removal]
+
+       F --> K[Build selected PDFs]
+       G --> K
+       H --> K
+       J --> K
+       I --> L[Gather links and build resource indexes]
+       K --> L
+       L --> M[Stage generated files and remove retired PDFs]
+       M --> N[Commit and push changes to website repository]
+       N --> O[Website publishing workflow]
+       O --> P[Live website]
+
+
 More
 ----
 
