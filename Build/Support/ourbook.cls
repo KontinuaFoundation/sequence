@@ -1,3 +1,4 @@
+% Verify shared LaTeX deployment selection.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Version Feb 17, 2024
 %% Previous Version: Nov 8, 2020
